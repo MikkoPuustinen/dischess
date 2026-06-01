@@ -170,7 +170,7 @@ export default function ChessBoard() {
 
     // Update hole scores
     const updatedHoleScores = { ...holeScores };
-    updatedHoleScores[currentPlayerScoring] = score;
+    updatedHoleScores[playerKey] = score;
     setHoleScores(updatedHoleScores);
 
     // If white just scored, switch to black. If black just scored, show chessboard
@@ -250,7 +250,7 @@ export default function ChessBoard() {
 
     if (piece && canMovePiece(piece)) {
       setSelectedSquare(square);
-      const moves = tempGame.moves({ square, verbose: true }).map(m => m.to);
+      const moves = tempGame.moves({ square: square as any, verbose: true }).map(m => m.to);
       setValidMoves(moves);
     }
   };
