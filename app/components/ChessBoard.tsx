@@ -4,7 +4,8 @@ import { useState, useEffect } from 'react';
 import { Chess } from 'chess.js';
 import Image from 'next/image';
 import DiscGolfScoring from './DiscGolfScoring';
-import { DEFAULT_COURSE, initializeScores, PlayerScores } from '@/app/lib/courseData';
+import CourseSelection from './CourseSelection';
+import { DEFAULT_COURSE, initializeScores, PlayerScores, Course } from '@/app/lib/courseData';
 
 const PIECE_IMAGES: Record<string, string> = {
   'K': '/pieces/white-king.svg',
@@ -50,13 +51,19 @@ export default function ChessBoard() {
   const [currentPlayerScoring, setCurrentPlayerScoring] = useState<'w' | 'b'>('w');
   const [noValidMovesForRoll, setNoValidMovesForRoll] = useState(false);
   const [winner, setWinner] = useState<'w' | 'b' | null>(null);
+  const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
 
-  useEffect(() => {
+  const handleCourseSelect = (course: Course) => {
+    setSelectedCourse(course);
     const c = new Chess();
     setGame(c);
     setActivePlayer(c.turn());
-    setPlayerScores(initializeScores(DEFAULT_COURSE));
+    setPlayerScores(initializeScores(course));
     setAwaitingDiscGolfScore(true);
+  };
+
+  useEffect(() => {
+    // Don't initialize game until course is selected
   }, []);
 
   const countRolled = (t: PieceType) => rolledPieces.filter(p => p === t).length;
@@ -279,7 +286,7 @@ export default function ChessBoard() {
     } else {
       // Black just finished, time for next hole - reset for white
       setActivePlayer('w');
-      setCurrentHole(prev => Math.min(prev + 1, DEFAULT_COURSE.holes.length - 1));
+      setCurrentHole(prev => Math.min(prev + 1, selectedCourse?.holes.length ?? 1 - 1));
       setHoleScores({ white: null, black: null });
       setHoleDiceCount({ white: null, black: null });
       setCurrentPlayerScoring('w');
@@ -288,9 +295,9 @@ export default function ChessBoard() {
   };
 
   const resetGame = () => {
-    const c = new Chess();
-    setGame(c);
-    setActivePlayer(c.turn());
+    setSelectedCourse(null);
+    setGame(null);
+    setActivePlayer('w');
     setSelectedSquare(null);
     setValidMoves([]);
     setHistory([]);
@@ -299,8 +306,8 @@ export default function ChessBoard() {
     setGameStarted(false);
     setPiecesWithMoves(new Set());
     setCurrentHole(0);
-    setPlayerScores(initializeScores(DEFAULT_COURSE));
-    setAwaitingDiscGolfScore(true);
+    setPlayerScores(null);
+    setAwaitingDiscGolfScore(false);
     setHoleScores({ white: null, black: null });
     setHoleDiceCount({ white: null, black: null });
     setCurrentPlayerScoring('w');
@@ -308,15 +315,20 @@ export default function ChessBoard() {
     setWinner(null);
   };
 
+  // Show course selection screen if no course selected
+  if (!selectedCourse) {
+    return <CourseSelection onSelectCourse={handleCourseSelect} />;
+  }
+
   if (!game || !playerScores) return <div className="text-white">Loading...</div>;
 
   // Show disc golf scoring UI if waiting for score
-  if (awaitingDiscGolfScore && currentHole < DEFAULT_COURSE.holes.length) {
+  if (awaitingDiscGolfScore && currentHole < selectedCourse.holes.length) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-slate-900 p-4 sm:p-8">
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-6 sm:mb-8">dischess</h1>
         <DiscGolfScoring
-          hole={DEFAULT_COURSE.holes[currentHole]}
+          hole={selectedCourse.holes[currentHole]}
           playerColor={currentPlayerScoring}
           onScoreSubmit={handleDiscGolfScore}
         />
@@ -325,7 +337,7 @@ export default function ChessBoard() {
   }
 
   // If all holes completed, show game over state
-  if (currentHole >= DEFAULT_COURSE.holes.length) {
+  if (currentHole >= selectedCourse.holes.length) {
     return (
       <div className="flex flex-col items-center justify-center min-h-screen bg-slate-900 p-4 sm:p-8">
         <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white mb-6 sm:mb-8">dischess</h1>
@@ -413,7 +425,7 @@ export default function ChessBoard() {
 
         <div className="flex flex-col gap-3 sm:gap-4 text-white w-full md:w-64">
           <div className="bg-slate-800 p-3 sm:p-4 rounded-lg">
-            <p className="text-xs sm:text-sm text-gray-400 mb-2">Hole {currentHole + 1}/{DEFAULT_COURSE.holes.length}</p>
+            <p className="text-xs sm:text-sm text-gray-400 mb-2">Hole {currentHole + 1}/{selectedCourse.holes.length}</p>
             <p className="text-lg sm:text-xl font-bold mb-3 sm:mb-4">
               {activePlayer === 'w' ? 'White' : 'Black'}'s Turn
             </p>
